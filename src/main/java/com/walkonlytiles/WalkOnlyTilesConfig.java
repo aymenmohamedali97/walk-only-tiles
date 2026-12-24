@@ -19,7 +19,7 @@ public interface WalkOnlyTilesConfig extends Config
 	)
 	default boolean showOutline()
 	{
-		return true;
+		return false;
 	}
 
 	@ConfigItem(
@@ -30,7 +30,7 @@ public interface WalkOnlyTilesConfig extends Config
 	)
 	default Color tileColor()
 	{
-		return Color.CYAN;
+		return new Color(0, 165, 69);
 	}
 
 	@Range(max = 255)
@@ -42,7 +42,7 @@ public interface WalkOnlyTilesConfig extends Config
 	)
 	default int fillOpacity()
 	{
-		return 30;
+		return 50;
 	}
 
 	@ConfigItem(
@@ -53,6 +53,6 @@ public interface WalkOnlyTilesConfig extends Config
 	)
 	default Color menuColor()
 	{
-		return new Color(255, 105, 255);
+		return Color.WHITE;
 	}
 }
