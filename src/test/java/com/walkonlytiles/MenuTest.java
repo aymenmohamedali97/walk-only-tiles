@@ -23,10 +23,12 @@ import net.runelite.api.Menu;
 import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
 import net.runelite.api.NPC;
+import net.runelite.api.Point;
 import net.runelite.api.Tile;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.events.BeforeRender;
 import net.runelite.api.events.MenuEntryAdded;
 import net.runelite.api.events.MenuOpened;
 import org.junit.Before;
@@ -232,6 +234,84 @@ public class MenuTest
 
 		verify(menu, never()).createMenuEntry(anyInt());
 		verify(created, never()).onClick(any());
+	}
+
+	/**
+	 * Opens a menu at 100, 200 with "Set walk-only Tile" in the given row, and hovers a position.
+	 */
+	private MenuEntry hover(int row, int mouseX, int mouseY)
+	{
+		MenuEntry[] entries = new MenuEntry[5];
+		for (int i = 0; i < entries.length; i++)
+		{
+			entries[i] = entry(MenuAction.WALK, WorldView.TOPLEVEL);
+		}
+		MenuEntry ours = entry(MenuAction.RUNELITE, WorldView.TOPLEVEL);
+		when(ours.getOption()).thenReturn("<col=ff69ff>Set walk-only</col>");
+		entries[entries.length - 1 - row] = ours;
+		MenuEntry otherPlugin = entry(MenuAction.RUNELITE, WorldView.TOPLEVEL);
+		when(otherPlugin.getOption()).thenReturn("Mark");
+		entries[0] = otherPlugin;
+
+		when(client.isMenuOpen()).thenReturn(true);
+		when(client.getMouseCanvasPosition()).thenReturn(new Point(mouseX, mouseY));
+		when(menu.getMenuEntries()).thenReturn(entries);
+		when(menu.getMenuX()).thenReturn(100);
+		when(menu.getMenuY()).thenReturn(200);
+		when(menu.getMenuWidth()).thenReturn(120);
+
+		plugin.onBeforeRender(new BeforeRender());
+		verify(otherPlugin, never()).setOption(any());
+		return ours;
+	}
+
+	private static void verifyHovered(MenuEntry entry)
+	{
+		verify(entry).setOption("Set walk-only");
+		verify(entry).setTarget("Tile");
+	}
+
+	private static void verifyNotHovered(MenuEntry entry)
+	{
+		verify(entry).setOption("<col=ff69ff>Set walk-only</col>");
+		verify(entry).setTarget("<col=ff69ff>Tile</col>");
+	}
+
+	@Test
+	public void usesTheGameHoverColorOnlyOnTheHoveredRow()
+	{
+		// Rows are 15 high, below a 19 high header
+		verifyNotHovered(hover(0, 150, 218));
+		verifyHovered(hover(0, 150, 219));
+		verifyHovered(hover(0, 150, 233));
+		verifyNotHovered(hover(0, 150, 234));
+
+		verifyNotHovered(hover(2, 150, 248));
+		verifyHovered(hover(2, 150, 249));
+	}
+
+	@Test
+	public void notHoveredBesideTheMenu()
+	{
+		verifyNotHovered(hover(0, 99, 225));
+		verifyNotHovered(hover(0, 221, 225));
+	}
+
+	@Test
+	public void hoverAccountsForScrolledMenus()
+	{
+		when(client.getMenuScroll()).thenReturn(2);
+
+		verifyHovered(hover(2, 150, 225));
+		verifyNotHovered(hover(0, 150, 225));
+	}
+
+	@Test
+	public void leavesTheMenuAloneWhileClosed()
+	{
+		plugin.onBeforeRender(new BeforeRender());
+
+		verify(client, never()).getMenu();
 	}
 
 	@Test

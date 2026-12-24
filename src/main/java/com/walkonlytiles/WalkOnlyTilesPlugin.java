@@ -9,12 +9,15 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import net.runelite.api.Client;
 import net.runelite.api.KeyCode;
+import net.runelite.api.Menu;
 import net.runelite.api.MenuAction;
 import net.runelite.api.MenuEntry;
+import net.runelite.api.Point;
 import net.runelite.api.Tile;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.LocalPoint;
 import net.runelite.api.coords.WorldPoint;
+import net.runelite.api.events.BeforeRender;
 import net.runelite.api.events.MenuEntryAdded;
 import net.runelite.api.events.MenuOpened;
 import net.runelite.api.events.WorldViewLoaded;
@@ -26,6 +29,7 @@ import net.runelite.client.plugins.Plugin;
 import net.runelite.client.plugins.PluginDescriptor;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.util.ColorUtil;
+import net.runelite.client.util.Text;
 
 @PluginDescriptor(
 	name = "Walk-Only Tiles",
@@ -34,6 +38,13 @@ import net.runelite.client.util.ColorUtil;
 )
 public class WalkOnlyTilesPlugin extends Plugin
 {
+	private static final String SET_OPTION = "Set walk-only";
+	private static final String UNSET_OPTION = "Unset walk-only";
+	private static final String TARGET = "Tile";
+
+	private static final int MENU_HEADER_HEIGHT = 19;
+	private static final int MENU_ROW_HEIGHT = 15;
+
 	@Inject
 	private Client client;
 
@@ -147,17 +158,61 @@ public class WalkOnlyTilesPlugin extends Plugin
 		}
 
 		WorldPoint location = WorldPoint.fromLocalInstance(client, tile.getLocalLocation());
-		String option = tileStore.contains(location) ? "Unset walk-only" : "Set walk-only";
-		Color color = config.menuColor();
-		client.getMenu().createMenuEntry(-1)
-			.setOption(ColorUtil.wrapWithColorTag(option, color))
-			.setTarget(ColorUtil.wrapWithColorTag("Tile", color))
+		MenuEntry created = client.getMenu().createMenuEntry(-1);
+		setMenuText(created, tileStore.contains(location) ? UNSET_OPTION : SET_OPTION, false);
+		created
 			.setType(MenuAction.RUNELITE)
 			.onClick(e ->
 			{
 				tileStore.toggle(location);
 				updateSceneTiles();
 			});
+	}
+
+	@Subscribe
+	public void onBeforeRender(BeforeRender event)
+	{
+		if (!client.isMenuOpen())
+		{
+			return;
+		}
+
+		MenuEntry[] entries = client.getMenu().getMenuEntries();
+		for (int i = 0; i < entries.length; i++)
+		{
+			if (entries[i].getType() != MenuAction.RUNELITE)
+			{
+				continue;
+			}
+
+			String option = Text.removeTags(entries[i].getOption());
+			if (option.equals(SET_OPTION) || option.equals(UNSET_OPTION))
+			{
+				// The last entry is drawn at the top of the menu
+				setMenuText(entries[i], option, isRowHovered(entries.length - 1 - i));
+			}
+		}
+	}
+
+	/**
+	 * The game only applies its hover color to text without a color of its own, so the color is
+	 * left out while hovered.
+	 */
+	private void setMenuText(MenuEntry entry, String option, boolean hovered)
+	{
+		Color color = config.menuColor();
+		entry.setOption(hovered ? option : ColorUtil.wrapWithColorTag(option, color));
+		entry.setTarget(hovered ? TARGET : ColorUtil.wrapWithColorTag(TARGET, color));
+	}
+
+	private boolean isRowHovered(int row)
+	{
+		Menu menu = client.getMenu();
+		Point mouse = client.getMouseCanvasPosition();
+		int x = mouse.getX() - menu.getMenuX();
+		int y = mouse.getY() - menu.getMenuY() - MENU_HEADER_HEIGHT;
+		return x > 0 && x < menu.getMenuWidth()
+			&& y >= 0 && y / MENU_ROW_HEIGHT + client.getMenuScroll() == row;
 	}
 
 	/**
